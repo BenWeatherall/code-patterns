@@ -7,7 +7,12 @@ name = "code-patterns"
 version = "0.1.0"
 description = "Code patterns and project templates"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "networkx>=3.0",
+]
+
+[project.scripts]
+code-patterns = "code_patterns.cli:main"
 
 [project.optional-dependencies]
 dev = [
