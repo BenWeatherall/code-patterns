@@ -149,6 +149,10 @@ Run full test suite, verify no code quality errors, confirm ready for commit.
 - **Archive, don't delete**: Feature files go to `_features/archive/{branch_name}/`
 - See `_features/_template.md` for feature file template
 
+## Scratchpad
+
+If the orchestrator passes scratchpad path `_features/{feature_name}/scratchpad.md` and content, read it for context from the Feature Tasks phase (task count, critical path). The scratchpad is deleted when the feature folder is removed after implementation.
+
 ## Subagent Usage
 
 **Must** use mcp_task with subagent_type "shell" for test execution and linting. This isolates verbose terminal output from the main conversation. Do not skip subagent invocation.

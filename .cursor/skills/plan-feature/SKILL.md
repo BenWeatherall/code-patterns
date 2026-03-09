@@ -145,6 +145,10 @@ _features/{feature_name}/plans/master/
 
 The plan documents should be comprehensive enough for the `task-list` command to review and create a prioritized list of tasks that, once completed, will ensure the plan is fully implemented.
 
+## Scratchpad
+
+If the orchestrator passes scratchpad path `_features/{feature_name}/scratchpad.md` and content, read it for context from the Research phase (impacted systems, chosen approach). After completing the plan, include a brief summary of key decisions (architecture, interfaces) in your output so the orchestrator can add it to the scratchpad Notes.
+
 ## Subagent Usage
 
 **Must** use mcp_task with subagent_type "generalPurpose" for context-heavy plan synthesis. This isolates document creation from the main conversation. Do not skip subagent invocation.

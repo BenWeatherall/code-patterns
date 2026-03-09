@@ -91,6 +91,10 @@ Once prerequisites are verified:
 
 The individual task documents should be detailed enough for the task-list command to generate a comprehensive task list markdown file, and clear enough for the implement-feature command to execute tasks following TDD principles in the correct order.
 
+## Scratchpad
+
+If the orchestrator passes scratchpad path `_features/{feature_name}/scratchpad.md` and content, read it for context from the Task List phase (priorities, dependencies). After completing the task decomposition, include a brief summary (task count, critical path) in your output so the orchestrator can add it to the scratchpad Notes.
+
 ## Subagent Usage
 
 **Must** use mcp_task with subagent_type "generalPurpose" for context-heavy task decomposition. This isolates the work from the main conversation. Do not skip subagent invocation.

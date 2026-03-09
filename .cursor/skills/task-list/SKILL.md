@@ -18,6 +18,10 @@ If the documentation passed review you should:
 - Create an item for each task required; focus on models & interfaces first, then work through code
 - Ensure the task is clear about following development best practices (`@.cursor/rules/development_practices.md`)
 
+## Scratchpad
+
+If the orchestrator passes scratchpad path `_features/{feature_name}/scratchpad.md` and content, read it for context from the Plan phase (architecture, interfaces). After completing the task list, include a brief summary of priorities and key dependencies in your output so the orchestrator can add it to the scratchpad Notes.
+
 ## Subagent Usage
 
 **Must** use mcp_task with subagent_type "generalPurpose" to generate the task list from implementation plans. This isolates task list synthesis from the main conversation. Do not skip subagent invocation.

@@ -8,6 +8,10 @@ globs: _features/**/*.md
 
 When working in `_features/` or when the feature-pipeline is invoked:
 
+## Scratchpad
+
+The pipeline uses `_features/{name}/scratchpad.md` to share state between agents. Before running any phase, read the scratchpad to verify progress and determine the first incomplete phase. After each phase, update the scratchpad with status, outputs, and notes. Pass scratchpad content to subagents for context. See `/feature-pipeline` command for full scratchpad format and usage.
+
 ## Pipeline Phases
 
 1. **Research** - Planning docs in `_features/{name}/planning/` (impacted-systems, new-systems, possible-solutions, selected-solution)

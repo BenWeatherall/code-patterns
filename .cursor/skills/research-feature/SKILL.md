@@ -19,6 +19,10 @@ Once you understand where the request fits within the project you are to:
 
 These files need to obey our `@.cursor/rules/content_length.mdc` rule.
 
+## Scratchpad
+
+If the orchestrator passes scratchpad path `_features/{feature_name}/scratchpad.md` and content, read it for context from prior phases. After completing the research, the orchestrator will update the scratchpad; you may include a brief summary of key findings (impacted modules, chosen approach) in your output so it can be added to the scratchpad Notes.
+
 ## Subagent Usage
 
 **Must** use mcp_task with subagent_type "explore" and thoroughness "medium" to search the codebase for impacted systems, then synthesize findings into planning documents. This isolates codebase exploration output from the main context. Do not skip subagent invocation.
