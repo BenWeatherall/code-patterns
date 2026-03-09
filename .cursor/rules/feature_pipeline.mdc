@@ -1,0 +1,28 @@
+---
+description: Feature pipeline structure and development practices when working in _features/
+alwaysApply: false
+globs: _features/**/*.md
+---
+
+# Feature Pipeline
+
+When working in `_features/` or when the feature-pipeline is invoked:
+
+## Pipeline Phases
+
+1. **Research** - Planning docs in `_features/{name}/planning/` (impacted-systems, new-systems, possible-solutions, selected-solution)
+2. **Plan** - Implementation plan in `_features/{name}/plans/master/` (overview, architecture, interfaces, implementation, testing, dependencies, documentation)
+3. **Task List** - High-level task list markdown
+4. **Feature Tasks** - Individual task docs in `_features/{name}/tasks/` with format `{priority}-{task-name}.md`
+5. **Implement** - TDD implementation, changelog, archive
+
+## Commands and Skills
+
+- **Full pipeline**: `/feature-pipeline {feature_name}`
+- **Phase-specific**: `@research-feature`, `@plan-feature`, `@task-list`, `@feature-tasks`, `@implement-feature`
+
+## Standards
+
+- Adhere to `@.cursor/rules/development_practices.mdc` (TDD, models first, dependency injection)
+- Obey `@.cursor/rules/content_length.mdc` (500 lines max per file)
+- Feature files require: Background, This Task, Testing Needed sections
