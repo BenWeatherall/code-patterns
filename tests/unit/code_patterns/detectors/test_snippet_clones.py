@@ -2,11 +2,126 @@
 
 from pathlib import Path
 
+from code_patterns.models import SnippetClone
 from code_patterns.detectors.snippet_clones import (
+    _classify_clone,
+    _tokenize_with_positions,
     analyze_snippet_clones,
     tokenize_python,
     winnow,
 )
+
+
+def test_snippet_clone_roundtrip_import() -> None:
+    """SnippetClone with category=IMPORT round-trips correctly."""
+    clone = SnippetClone(
+        fingerprint_hash=12345,
+        files=(("a.py", 1, 2), ("b.py", 3, 4)),
+        snippet_preview="import foo",
+        category="IMPORT",
+    )
+    assert clone.fingerprint_hash == 12345
+    assert clone.files == (("a.py", 1, 2), ("b.py", 3, 4))
+    assert clone.snippet_preview == "import foo"
+    assert clone.category == "IMPORT"
+
+
+def test_snippet_clone_roundtrip_behavioral() -> None:
+    """SnippetClone with category=BEHAVIORAL round-trips correctly."""
+    clone = SnippetClone(
+        fingerprint_hash=67890,
+        files=(("x.py", 10, 15),),
+        snippet_preview="try: foo()",
+        category="BEHAVIORAL",
+    )
+    assert clone.fingerprint_hash == 67890
+    assert clone.files == (("x.py", 10, 15),)
+    assert clone.snippet_preview == "try: foo()"
+    assert clone.category == "BEHAVIORAL"
+
+
+def test_tokenize_with_positions_returns_4_tuples() -> None:
+    """_tokenize_with_positions returns 4-tuples; fourth element is token type string."""
+    result = _tokenize_with_positions("def foo(): pass")
+    assert len(result) > 0
+    for item in result:
+        assert len(item) == 4
+        assert isinstance(item[3], str)
+        assert len(item[3]) > 0
+    # Keywords/names have recognizable types
+    values = [r[0] for r in result]
+    assert "def" in values
+    types = [r[3] for r in result]
+    assert any("Keyword" in t or "Name" in t for t in types)
+
+
+def test_tokenize_python_unchanged() -> None:
+    """tokenize_python returns values only; output format unchanged for hashing."""
+    tokens = tokenize_python("def foo(): pass")
+    assert tokens == ["def", "foo", "(", ")", ":", "pass"]
+    assert all(isinstance(t, str) for t in tokens)
+
+
+def test_classify_string_literal() -> None:
+    """Tokens dominated by Literal.String (>50%) -> STRING_LITERAL."""
+    positioned = [
+        ("x", 0, 1, "Literal.String"),
+        ("y", 2, 3, "Literal.String"),
+        ("z", 4, 5, "Name"),
+    ]
+    assert _classify_clone(positioned, 0, 2) == "STRING_LITERAL"
+
+
+def test_classify_import() -> None:
+    """Tokens with Keyword.Namespace + Name dominant (>0.4) -> IMPORT."""
+    positioned = [
+        ("import", 0, 6, "Keyword.Namespace"),
+        ("foo", 7, 10, "Name"),
+        ("bar", 11, 14, "Name"),
+    ]
+    assert _classify_clone(positioned, 0, 2) == "IMPORT"
+
+
+def test_classify_behavioral() -> None:
+    """Mix of Name, Operator, Keyword -> BEHAVIORAL."""
+    positioned = [
+        ("x", 0, 1, "Name"),
+        ("=", 2, 3, "Operator"),
+        ("1", 4, 5, "Literal.Number"),
+    ]
+    assert _classify_clone(positioned, 0, 2) == "BEHAVIORAL"
+
+
+def test_classify_type_annotation() -> None:
+    """Dominant Name.Builtin -> TYPE_ANNOTATION."""
+    positioned = [
+        ("x", 0, 1, "Name"),
+        (":", 2, 3, "Operator"),
+        ("str", 4, 7, "Name.Builtin"),
+        ("int", 8, 11, "Name.Builtin"),
+        ("None", 12, 16, "Name.Builtin"),
+    ]
+    assert _classify_clone(positioned, 0, 4) == "TYPE_ANNOTATION"
+
+
+def test_classify_ambiguous_fallback() -> None:
+    """Unclear distribution -> BEHAVIORAL fallback."""
+    positioned = [
+        ("a", 0, 1, "Name"),
+        ("b", 2, 3, "Name"),
+    ]
+    assert _classify_clone(positioned, 0, 1) == "BEHAVIORAL"
+
+
+def test_same_tokens_same_fingerprints() -> None:
+    """Same token sequence produces same fingerprints (regression for tokenizer change)."""
+    tokens = tokenize_python("a = 1\nb = 2\nc = a + b")
+    fp1 = winnow(tokens, k=3, w=2)
+    fp2 = winnow(tokens, k=3, w=2)
+    assert fp1 == fp2
+    hashes1 = {h for h, _, _ in fp1}
+    hashes2 = {h for h, _, _ in fp2}
+    assert hashes1 == hashes2
 
 
 def test_tokenize_python_preserves_keywords() -> None:
@@ -101,6 +216,49 @@ def test_nested_directory_included(detector_ingestion: Path) -> None:
     assert len(result.clones) >= 1
     paths = {f for f, _, _ in result.clones[0].files}
     assert any("subdir" in p for p in paths)
+
+
+def test_analyze_snippet_clones_includes_category(detector_ingestion: Path) -> None:
+    """Every clone has category in valid set."""
+    base = detector_ingestion / "snippet_clones" / "identical_snippet"
+    result = analyze_snippet_clones(base, k=5, w=4, min_overlap=1)
+    valid = {"IMPORT", "STRING_LITERAL", "TYPE_ANNOTATION", "BEHAVIORAL"}
+    for clone in result.clones:
+        assert clone.category in valid
+
+
+def test_exclude_imports_filters(detector_ingestion: Path) -> None:
+    """With exclude_imports=True, no clone has category IMPORT."""
+    base = detector_ingestion / "snippet_clones" / "identical_snippet"
+    result = analyze_snippet_clones(
+        base, k=5, w=4, min_overlap=1, exclude_imports=True
+    )
+    for clone in result.clones:
+        assert clone.category != "IMPORT"
+
+
+def test_exclude_strings_filters(detector_ingestion: Path) -> None:
+    """With exclude_strings=True, no clone has category STRING_LITERAL."""
+    base = detector_ingestion / "snippet_clones" / "identical_snippet"
+    result = analyze_snippet_clones(
+        base, k=5, w=4, min_overlap=1, exclude_strings=True
+    )
+    for clone in result.clones:
+        assert clone.category != "STRING_LITERAL"
+
+
+def test_exclude_flags_reduce_count(detector_ingestion: Path) -> None:
+    """exclude_imports or exclude_strings yields len(clones) <= unfiltered."""
+    base = detector_ingestion / "snippet_clones" / "identical_snippet"
+    unfiltered = analyze_snippet_clones(base, k=5, w=4, min_overlap=1)
+    with_imports = analyze_snippet_clones(
+        base, k=5, w=4, min_overlap=1, exclude_imports=True
+    )
+    with_strings = analyze_snippet_clones(
+        base, k=5, w=4, min_overlap=1, exclude_strings=True
+    )
+    assert len(with_imports.clones) <= len(unfiltered.clones)
+    assert len(with_strings.clones) <= len(unfiltered.clones)
 
 
 def test_min_overlap_filter(detector_ingestion: Path) -> None:

@@ -4,13 +4,20 @@
 No repeated snippets found.
 
 {% else %}
-{% for clone in result.clones %}
-### Fingerprint {{ clone.fingerprint_hash }}
+{% for category in ["BEHAVIORAL", "IMPORT", "STRING_LITERAL", "TYPE_ANNOTATION"] %}
+{% set clones_in_cat = result.clones|selectattr("category", "equalto", category)|list %}
+{% if clones_in_cat %}
+### {{ category }}
+
+{% for clone in clones_in_cat %}
+### Fingerprint {{ clone.fingerprint_hash }} [{{ clone.category }}]
 
 Preview: `{{ clone.snippet_preview[:80] }}{% if clone.snippet_preview|length > 80 %}...{% endif %}`
 
 {% for file, start, end in clone.files %}
 - `{{ file }}` (lines {{ start }}-{{ end }})
 {% endfor %}
+{% endfor %}
+{% endif %}
 {% endfor %}
 {% endif %}

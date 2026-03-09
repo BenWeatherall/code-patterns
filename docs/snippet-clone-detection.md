@@ -35,13 +35,19 @@ def analyze_snippet_clones(
     k: int = 5,
     w: int = 4,
     min_overlap: int = 1,
+    exclude_imports: bool = False,
+    exclude_strings: bool = False,
 ) -> SnippetCloneResult: ...
 ```
 
 ## Models
 
-- `SnippetClone`: `fingerprint_hash`, `files` (tuple of `(file, start_line, end_line)`), `snippet_preview`
+- `SnippetClone`: `fingerprint_hash`, `files` (tuple of `(file, start_line, end_line)`), `snippet_preview`, `category` (IMPORT | STRING_LITERAL | TYPE_ANNOTATION | BEHAVIORAL)
 - `SnippetCloneResult`: `clones` (tuple of `SnippetClone`)
+
+## Classification and Filtering
+
+Clones are classified by token-type distribution. Use `--exclude-imports` and `--exclude-strings` to filter low-value clones from the report.
 
 ## Extending
 

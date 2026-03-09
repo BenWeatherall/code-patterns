@@ -19,11 +19,16 @@ def _normalize_token_value(value: str) -> str:
     return s
 
 
-def _tokenize_with_positions(source: str) -> list[tuple[str, int, int]]:
-    """Return (value, start_char, end_char) for each token."""
-    output: list[tuple[str, int, int]] = []
+def _token_type_to_string(tok_type) -> str:
+    """Convert Pygments token type to string (e.g. Token.Keyword -> 'Keyword')."""
+    return str(tok_type).replace("Token.", "")
+
+
+def _tokenize_with_positions(source: str) -> list[tuple[str, int, int, str]]:
+    """Return (value, start_char, end_char, token_type) for each token."""
+    output: list[tuple[str, int, int, str]] = []
     pos = 0
-    for _tok_type, value in lex(source, PythonLexer()):
+    for tok_type, value in lex(source, PythonLexer()):
         normalized = _normalize_token_value(value)
         if not normalized:
             continue
@@ -34,13 +39,14 @@ def _tokenize_with_positions(source: str) -> list[tuple[str, int, int]]:
         else:
             start, end = pos, pos + len(value)
             pos = end
-        output.append((normalized, start, end))
+        type_str = _token_type_to_string(tok_type)
+        output.append((normalized, start, end, type_str))
     return output
 
 
 def tokenize_python(source: str) -> list[str]:
     """Tokenize Python source into normalized token sequence."""
-    return [v for v, _, _ in _tokenize_with_positions(source)]
+    return [v for v, _, _, _ in _tokenize_with_positions(source)]
 
 
 def _hash_kgram(tokens: list[str], start: int, k: int) -> int:
@@ -79,6 +85,36 @@ def winnow(tokens: list[str], k: int, w: int) -> list[tuple[int, int, int]]:
     return result
 
 
+def _classify_clone(
+    positioned: list[tuple[str, int, int, str]],
+    start_idx: int,
+    end_idx: int,
+) -> str:
+    """Classify k-gram span by token-type distribution. Returns category."""
+    slice_tokens = positioned[start_idx : end_idx + 1]
+    if not slice_tokens:
+        return "BEHAVIORAL"
+    total = len(slice_tokens)
+    counts: dict[str, int] = {}
+    for _, _, _, tok_type in slice_tokens:
+        counts[tok_type] = counts.get(tok_type, 0) + 1
+
+    string_count = sum(c for t, c in counts.items() if "Literal.String" in t)
+    if string_count / total > 0.5:
+        return "STRING_LITERAL"
+
+    ns_count = sum(c for t, c in counts.items() if "Keyword.Namespace" in t)
+    name_count = sum(c for t, c in counts.items() if t == "Name")
+    if ns_count > 0 and (ns_count + name_count) / total > 0.4:
+        return "IMPORT"
+
+    builtin_count = sum(c for t, c in counts.items() if "Name.Builtin" in t)
+    if builtin_count / total > 0.5:
+        return "TYPE_ANNOTATION"
+
+    return "BEHAVIORAL"
+
+
 def _token_index_to_line(
     source: str, token_positions: list[tuple[int, int]]
 ) -> list[tuple[int, int]]:
@@ -105,15 +141,20 @@ def analyze_snippet_clones(
     k: int = 5,
     w: int = 4,
     min_overlap: int = 1,
+    exclude_imports: bool = False,
+    exclude_strings: bool = False,
 ) -> SnippetCloneResult:
     """
     Find repeated code snippets across .py files using Winnowing.
 
     Walks directory recursively. Returns SnippetCloneResult with clone sets
-    grouped by shared fingerprint.
+    grouped by shared fingerprint. Each clone has a category (IMPORT,
+    STRING_LITERAL, TYPE_ANNOTATION, BEHAVIORAL). Use exclude_imports and
+    exclude_strings to filter low-value clones.
     """
     paths = list(directory.rglob("*.py"))
-    index: dict[int, list[tuple[str, int, int, str]]] = {}
+    index: dict[int, list[tuple[str, int, int, str, int, int]]] = {}
+    positioned_cache: dict[str, list[tuple[str, int, int, str]]] = {}
 
     for path in paths:
         try:
@@ -122,7 +163,8 @@ def analyze_snippet_clones(
             continue
         rel_path = str(path.relative_to(directory)).replace("\\", "/")
         positioned = _tokenize_with_positions(source)
-        tokens = [v for v, _, _ in positioned]
+        positioned_cache[rel_path] = positioned
+        tokens = [v for v, _, _, _ in positioned]
         if len(tokens) < k:
             continue
         fingerprints = winnow(tokens, k, w)
@@ -135,19 +177,32 @@ def analyze_snippet_clones(
             preview = " ".join(preview_tokens)[:80]
             if h not in index:
                 index[h] = []
-            index[h].append((rel_path, start_line, end_line, preview))
+            index[h].append(
+                (rel_path, start_line, end_line, preview, start_idx, end_idx)
+            )
 
     clones: list[SnippetClone] = []
     for h, occurrences in index.items():
-        files_set = {(f, sl, el) for f, sl, el, _ in occurrences}
+        files_set = {(f, sl, el) for f, sl, el, _, _, _ in occurrences}
         if len({f for f, _, _ in files_set}) < 2:
             continue
         if len(occurrences) < min_overlap:
             continue
-        preview = occurrences[0][3]
+        rel_path, start_line, end_line, preview, start_idx, end_idx = occurrences[0]
+        positioned = positioned_cache[rel_path]
+        category = _classify_clone(positioned, start_idx, end_idx)
+        if exclude_imports and category == "IMPORT":
+            continue
+        if exclude_strings and category == "STRING_LITERAL":
+            continue
         files = tuple(sorted(files_set))
         clones.append(
-            SnippetClone(fingerprint_hash=h, files=files, snippet_preview=preview)
+            SnippetClone(
+                fingerprint_hash=h,
+                files=files,
+                snippet_preview=preview,
+                category=category,
+            )
         )
 
     return SnippetCloneResult(clones=tuple(clones))

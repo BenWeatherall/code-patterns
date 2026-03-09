@@ -87,11 +87,12 @@ class BoilerplateResult:
 
 @dataclass(frozen=True)
 class SnippetClone:
-    """One clone set: fingerprint with file locations and preview."""
+    """One clone set: fingerprint with file locations, preview, and category."""
 
     fingerprint_hash: int
     files: tuple[tuple[str, int, int], ...]  # (file, start_line, end_line)
     snippet_preview: str
+    category: str  # IMPORT | STRING_LITERAL | TYPE_ANNOTATION | BEHAVIORAL
 
 
 @dataclass(frozen=True)

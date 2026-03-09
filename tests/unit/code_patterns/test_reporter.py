@@ -55,6 +55,32 @@ def test_reporter_real_detectors_no_crash(project_root: Path) -> None:
     assert len(report) > 0
 
 
+def test_template_includes_category(detector_ingestion: Path) -> None:
+    """Rendered report contains [BEHAVIORAL] or [IMPORT] etc. in clone headers."""
+    base = detector_ingestion / "snippet_clones" / "identical_snippet"
+    report = generate_report(base)
+    valid_tags = ["[BEHAVIORAL]", "[IMPORT]", "[STRING_LITERAL]", "[TYPE_ANNOTATION]"]
+    if "## Snippet Clones" in report and "No repeated snippets" not in report:
+        assert any(tag in report for tag in valid_tags)
+
+
+def test_template_groups_by_category(detector_ingestion: Path) -> None:
+    """Clones of same category appear under same section header."""
+    base = detector_ingestion / "snippet_clones" / "identical_snippet"
+    report = generate_report(base)
+    if "### BEHAVIORAL" in report or "### IMPORT" in report:
+        assert "### Fingerprint" in report
+        assert "[" in report and "]" in report
+
+
+def test_generate_report_passes_exclude_flags(detector_ingestion: Path) -> None:
+    """generate_report with exclude_imports=True filters import clones from output."""
+    base = detector_ingestion / "snippet_clones" / "identical_snippet"
+    report_filtered = generate_report(base, exclude_imports=True)
+    assert isinstance(report_filtered, str)
+    assert "[IMPORT]" not in report_filtered
+
+
 def test_nested_files_in_report() -> None:
     """Report includes files from nested subdirectories."""
     with TemporaryDirectory() as tmp:

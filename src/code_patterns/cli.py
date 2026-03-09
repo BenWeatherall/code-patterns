@@ -23,6 +23,16 @@ def main() -> None:
         type=Path,
         help="Write report to file instead of stdout",
     )
+    report_parser.add_argument(
+        "--exclude-imports",
+        action="store_true",
+        help="Exclude import boilerplate clones from snippet report",
+    )
+    report_parser.add_argument(
+        "--exclude-strings",
+        action="store_true",
+        help="Exclude string literal clones from snippet report",
+    )
     args = parser.parse_args()
 
     if args.command == "report":
@@ -30,7 +40,11 @@ def main() -> None:
         if not path.is_dir():
             print(f"Error: {path} is not a directory", file=sys.stderr)
             sys.exit(1)
-        report = generate_report(path)
+        report = generate_report(
+            path,
+            exclude_imports=args.exclude_imports,
+            exclude_strings=args.exclude_strings,
+        )
         if args.output:
             args.output.write_text(report, encoding="utf-8")
         else:

@@ -26,13 +26,26 @@ from code_patterns.templates import (
     REPORT_SNIPPET_CLONES,
 )
 
-DEFAULT_DETECTORS: list[Callable[[Path], object]] = [
-    analyze_ast_structure,
-    analyze_signatures,
-    analyze_inheritance,
-    lambda d: analyze_boilerplate(d, threshold=0.7),
-    lambda d: analyze_snippet_clones(d, k=5, w=4, min_overlap=1),
-]
+
+def _default_detectors(
+    exclude_imports: bool = False,
+    exclude_strings: bool = False,
+) -> list[Callable[[Path], object]]:
+    """Build default detector list with optional exclude flags for snippet clones."""
+    return [
+        analyze_ast_structure,
+        analyze_signatures,
+        analyze_inheritance,
+        lambda d: analyze_boilerplate(d, threshold=0.7),
+        lambda d: analyze_snippet_clones(
+            d,
+            k=5,
+            w=4,
+            min_overlap=1,
+            exclude_imports=exclude_imports,
+            exclude_strings=exclude_strings,
+        ),
+    ]
 
 
 def _format_ast(result: AstStructureResult) -> str:
@@ -67,6 +80,8 @@ FORMATTERS: list[tuple[str, Callable[[object], str]]] = [
 def generate_report(
     target: Path,
     detectors: Sequence[Callable[[Path], object]] | None = None,
+    exclude_imports: bool = False,
+    exclude_strings: bool = False,
 ) -> str:
     """
     Run detectors on target directory and return markdown report.
@@ -74,8 +89,14 @@ def generate_report(
     Target directory is traversed recursively.
 
     If detectors is None, use default set: AST, signatures, inheritance, boilerplate.
+    exclude_imports and exclude_strings filter snippet clone categories
+    when using defaults.
     """
-    dets = list(detectors) if detectors is not None else DEFAULT_DETECTORS
+    dets = (
+        list(detectors)
+        if detectors is not None
+        else _default_detectors(exclude_imports, exclude_strings)
+    )
     results = [det(target) for det in dets]
     formatter_list = [f for _, f in FORMATTERS]
     sections = [
