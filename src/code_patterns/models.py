@@ -86,11 +86,33 @@ class BoilerplateResult:
 
 
 @dataclass(frozen=True)
+class SnippetCloneOccurrence:
+    """One clone occurrence with scope."""
+
+    file: str
+    start_line: int
+    end_line: int
+    class_name: str | None
+    function_name: str | None
+
+
+@dataclass(frozen=True)
+class BehaviouralGroup:
+    """Scopes sharing similar patterns; fingerprints as evidence."""
+
+    scopes: tuple[tuple[str, str | None, str | None], ...]  # (file, class_name, function_name)
+    fingerprints: tuple[int, ...]
+    preview: str
+    category: str
+
+
+@dataclass(frozen=True)
 class SnippetClone:
     """One clone set: fingerprint with file locations, preview, and category."""
 
     fingerprint_hash: int
-    files: tuple[tuple[str, int, int], ...]  # (file, start_line, end_line)
+    files: tuple[tuple[str, int, int], ...]  # (file, start_line, end_line) — kept for backwards compat
+    occurrences: tuple[SnippetCloneOccurrence, ...]  # primary
     snippet_preview: str
     category: str  # IMPORT | STRING_LITERAL | TYPE_ANNOTATION | BEHAVIORAL
 
@@ -100,3 +122,4 @@ class SnippetCloneResult:
     """Result of snippet clone analysis."""
 
     clones: tuple[SnippetClone, ...]
+    behavioural_groups: tuple[BehaviouralGroup, ...] = ()  # scope-first aggregation

@@ -1,5 +1,6 @@
 """Tests for the code-patterns CLI."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -8,7 +9,7 @@ import pytest
 
 
 def test_cli_help_shows_flags() -> None:
-    """--help mentions --exclude-imports and --exclude-strings."""
+    """--help mentions --exclude-imports, --exclude-strings, --no-exclude-module-level."""
     result = subprocess.run(
         [sys.executable, "-m", "code_patterns.cli", "report", "--help"],
         capture_output=True,
@@ -18,6 +19,7 @@ def test_cli_help_shows_flags() -> None:
     assert result.returncode == 0
     assert "--exclude-imports" in result.stdout
     assert "--exclude-strings" in result.stdout
+    assert "--no-exclude-module-level" in result.stdout
 
 
 def test_cli_exclude_imports(detector_ingestion: Path) -> None:
@@ -56,3 +58,24 @@ def test_cli_exclude_strings(detector_ingestion: Path) -> None:
     )
     assert result.returncode == 0
     assert "[STRING_LITERAL]" not in result.stdout
+
+
+def test_cli_no_exclude_module_level(detector_ingestion: Path) -> None:
+    """report --no-exclude-module-level exits 0 and produces report."""
+    env = {"PYTHONIOENCODING": "utf-8", **os.environ}
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "code_patterns.cli",
+            "report",
+            str(detector_ingestion / "snippet_clones" / "module_level_only"),
+            "--no-exclude-module-level",
+        ],
+        capture_output=True,
+        text=True,
+        cwd=Path(__file__).resolve().parent.parent.parent.parent,
+        env=env,
+    )
+    assert result.returncode == 0
+    assert len(result.stdout) > 0

@@ -1,12 +1,19 @@
 """Snippet clone detector: token-based Winnowing fingerprinting."""
 
+import ast
 import re
 from pathlib import Path
 
 from pygments import lex
 from pygments.lexers import PythonLexer
 
-from code_patterns.models import SnippetClone, SnippetCloneResult
+from code_patterns.models import (
+    BehaviouralGroup,
+    SnippetClone,
+    SnippetCloneOccurrence,
+    SnippetCloneResult,
+)
+from code_patterns.scope import resolve_line_to_scope
 
 BASE = 31
 MOD = (1 << 61) - 1
@@ -115,6 +122,27 @@ def _classify_clone(
     return "BEHAVIORAL"
 
 
+def _aggregate_clones_by_scope(
+    clones: list[SnippetClone],
+) -> list[BehaviouralGroup]:
+    """One BehaviouralGroup per clone with >=2 distinct scopes."""
+    groups: list[BehaviouralGroup] = []
+    for clone in clones:
+        scopes_set: set[tuple[str, str | None, str | None]] = set()
+        for occ in clone.occurrences:
+            scopes_set.add((occ.file, occ.class_name, occ.function_name))
+        if len(scopes_set) >= 2:
+            groups.append(
+                BehaviouralGroup(
+                    scopes=tuple(sorted(scopes_set)),
+                    fingerprints=(clone.fingerprint_hash,),
+                    preview=clone.snippet_preview,
+                    category=clone.category,
+                )
+            )
+    return groups
+
+
 def _token_index_to_line(
     source: str, token_positions: list[tuple[int, int]]
 ) -> list[tuple[int, int]]:
@@ -143,6 +171,7 @@ def analyze_snippet_clones(
     min_overlap: int = 1,
     exclude_imports: bool = False,
     exclude_strings: bool = False,
+    exclude_module_level: bool = True,
 ) -> SnippetCloneResult:
     """
     Find repeated code snippets across .py files using Winnowing.
@@ -150,11 +179,15 @@ def analyze_snippet_clones(
     Walks directory recursively. Returns SnippetCloneResult with clone sets
     grouped by shared fingerprint. Each clone has a category (IMPORT,
     STRING_LITERAL, TYPE_ANNOTATION, BEHAVIORAL). Use exclude_imports and
-    exclude_strings to filter low-value clones.
+    exclude_strings to filter low-value clones. exclude_module_level (default
+    True) filters clones where all occurrences are at module level. Occurrences
+    include scope (class_name, function_name). behavioural_groups aggregates
+    clones by scope.
     """
     paths = list(directory.rglob("*.py"))
     index: dict[int, list[tuple[str, int, int, str, int, int]]] = {}
     positioned_cache: dict[str, list[tuple[str, int, int, str]]] = {}
+    source_cache: dict[str, str] = {}
 
     for path in paths:
         try:
@@ -162,6 +195,7 @@ def analyze_snippet_clones(
         except (OSError, UnicodeDecodeError):
             continue
         rel_path = str(path.relative_to(directory)).replace("\\", "/")
+        source_cache[rel_path] = source
         positioned = _tokenize_with_positions(source)
         positioned_cache[rel_path] = positioned
         tokens = [v for v, _, _, _ in positioned]
@@ -181,28 +215,70 @@ def analyze_snippet_clones(
                 (rel_path, start_line, end_line, preview, start_idx, end_idx)
             )
 
+    ast_cache: dict[str, ast.Module | None] = {}
+
+    def _get_tree(rel_path: str) -> ast.Module | None:
+        if rel_path not in ast_cache:
+            try:
+                src = source_cache.get(rel_path)
+                if src:
+                    ast_cache[rel_path] = ast.parse(src)
+                else:
+                    ast_cache[rel_path] = None
+            except SyntaxError:
+                ast_cache[rel_path] = None
+        return ast_cache[rel_path]
+
     clones: list[SnippetClone] = []
-    for h, occurrences in index.items():
-        files_set = {(f, sl, el) for f, sl, el, _, _, _ in occurrences}
+    for h, raw_occurrences in index.items():
+        files_set = {(f, sl, el) for f, sl, el, _, _, _ in raw_occurrences}
         if len({f for f, _, _ in files_set}) < 2:
             continue
-        if len(occurrences) < min_overlap:
+        if len(raw_occurrences) < min_overlap:
             continue
-        rel_path, start_line, end_line, preview, start_idx, end_idx = occurrences[0]
+        rel_path, start_line, end_line, preview, start_idx, end_idx = raw_occurrences[0]
         positioned = positioned_cache[rel_path]
         category = _classify_clone(positioned, start_idx, end_idx)
         if exclude_imports and category == "IMPORT":
             continue
         if exclude_strings and category == "STRING_LITERAL":
             continue
+
+        occurrences_list: list[SnippetCloneOccurrence] = []
+        for f, sl, el, _, _, _ in raw_occurrences:
+            tree = _get_tree(f)
+            if tree is not None:
+                class_name, function_name = resolve_line_to_scope(tree, sl)
+            else:
+                class_name, function_name = None, None
+            occurrences_list.append(
+                SnippetCloneOccurrence(
+                    file=f,
+                    start_line=sl,
+                    end_line=el,
+                    class_name=class_name,
+                    function_name=function_name,
+                )
+            )
+        if exclude_module_level and all(
+            occ.class_name is None and occ.function_name is None
+            for occ in occurrences_list
+        ):
+            continue
         files = tuple(sorted(files_set))
+        occurrences = tuple(occurrences_list)
         clones.append(
             SnippetClone(
                 fingerprint_hash=h,
                 files=files,
+                occurrences=occurrences,
                 snippet_preview=preview,
                 category=category,
             )
         )
 
-    return SnippetCloneResult(clones=tuple(clones))
+    behavioural_groups = _aggregate_clones_by_scope(clones)
+    return SnippetCloneResult(
+        clones=tuple(clones),
+        behavioural_groups=tuple(behavioural_groups),
+    )

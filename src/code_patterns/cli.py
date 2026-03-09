@@ -33,6 +33,11 @@ def main() -> None:
         action="store_true",
         help="Exclude string literal clones from snippet report",
     )
+    report_parser.add_argument(
+        "--no-exclude-module-level",
+        action="store_true",
+        help="Include clones at module level (outside functions/classes)",
+    )
     args = parser.parse_args()
 
     if args.command == "report":
@@ -40,10 +45,14 @@ def main() -> None:
         if not path.is_dir():
             print(f"Error: {path} is not a directory", file=sys.stderr)
             sys.exit(1)
+        exclude_module_level = not getattr(
+            args, "no_exclude_module_level", False
+        )
         report = generate_report(
             path,
             exclude_imports=args.exclude_imports,
             exclude_strings=args.exclude_strings,
+            exclude_module_level=exclude_module_level,
         )
         if args.output:
             args.output.write_text(report, encoding="utf-8")

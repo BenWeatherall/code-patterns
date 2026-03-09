@@ -7,12 +7,16 @@ from code_patterns.models import (
     AstInstance,
     AstPattern,
     AstStructureResult,
+    BehaviouralGroup,
     BoilerplatePair,
     BoilerplateResult,
     InheritanceEntry,
     InheritanceResult,
     SignatureCluster,
     SignatureResult,
+    SnippetClone,
+    SnippetCloneOccurrence,
+    SnippetCloneResult,
 )
 from code_patterns.reporter import generate_report
 
@@ -94,3 +98,38 @@ def test_nested_files_in_report() -> None:
         )
         report = generate_report(base)
     assert "subdir/module.py" in report
+
+
+def test_behavioural_groups_scope_in_output() -> None:
+    """When behavioural_groups present, output contains scope info (function/class names)."""
+    group = BehaviouralGroup(
+        scopes=(("a.py", None, "foo"), ("b.py", "C", "m")),
+        fingerprints=(123,),
+        preview="x = 1",
+        category="BEHAVIORAL",
+    )
+    result = SnippetCloneResult(clones=(), behavioural_groups=(group,))
+    from code_patterns.templates import REPORT_SNIPPET_CLONES
+
+    output = REPORT_SNIPPET_CLONES.render(result=result)
+    assert "foo" in output or "m" in output or "C" in output
+    assert "a.py" in output or "b.py" in output
+
+
+def test_behavioural_groups_empty_fallback_format() -> None:
+    """When behavioural_groups empty, output matches clone-first format."""
+    occ1 = SnippetCloneOccurrence("x.py", 1, 5, None, "bar")
+    occ2 = SnippetCloneOccurrence("y.py", 2, 6, None, "baz")
+    clone = SnippetClone(
+        fingerprint_hash=42,
+        files=(("x.py", 1, 5), ("y.py", 2, 6)),
+        occurrences=(occ1, occ2),
+        snippet_preview="x = 1",
+        category="BEHAVIORAL",
+    )
+    result = SnippetCloneResult(clones=(clone,), behavioural_groups=())
+    from code_patterns.templates import REPORT_SNIPPET_CLONES
+
+    output = REPORT_SNIPPET_CLONES.render(result=result)
+    assert "Fingerprint" in output or "BEHAVIORAL" in output
+    assert "x.py" in output

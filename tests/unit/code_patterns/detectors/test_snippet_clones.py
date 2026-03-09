@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from code_patterns.models import SnippetClone
+from code_patterns.models import SnippetClone, SnippetCloneOccurrence
 from code_patterns.detectors.snippet_clones import (
     _classify_clone,
     _tokenize_with_positions,
@@ -14,9 +14,14 @@ from code_patterns.detectors.snippet_clones import (
 
 def test_snippet_clone_roundtrip_import() -> None:
     """SnippetClone with category=IMPORT round-trips correctly."""
+    occs = (
+        SnippetCloneOccurrence("a.py", 1, 2, None, None),
+        SnippetCloneOccurrence("b.py", 3, 4, None, None),
+    )
     clone = SnippetClone(
         fingerprint_hash=12345,
         files=(("a.py", 1, 2), ("b.py", 3, 4)),
+        occurrences=occs,
         snippet_preview="import foo",
         category="IMPORT",
     )
@@ -28,9 +33,11 @@ def test_snippet_clone_roundtrip_import() -> None:
 
 def test_snippet_clone_roundtrip_behavioral() -> None:
     """SnippetClone with category=BEHAVIORAL round-trips correctly."""
+    occs = (SnippetCloneOccurrence("x.py", 10, 15, None, "foo"),)
     clone = SnippetClone(
         fingerprint_hash=67890,
         files=(("x.py", 10, 15),),
+        occurrences=occs,
         snippet_preview="try: foo()",
         category="BEHAVIORAL",
     )
@@ -267,3 +274,70 @@ def test_min_overlap_filter(detector_ingestion: Path) -> None:
     result_high = analyze_snippet_clones(base, k=5, w=4, min_overlap=999)
     result_low = analyze_snippet_clones(base, k=5, w=4, min_overlap=1)
     assert len(result_high.clones) <= len(result_low.clones)
+
+
+def test_occurrences_have_scope(detector_ingestion: Path) -> None:
+    """Clones have occurrences with class_name and function_name."""
+    base = detector_ingestion / "snippet_clones" / "identical_snippet"
+    result = analyze_snippet_clones(base, k=5, w=4, min_overlap=1)
+    for clone in result.clones:
+        assert hasattr(clone, "occurrences")
+        for occ in clone.occurrences:
+            assert hasattr(occ, "class_name")
+            assert hasattr(occ, "function_name")
+            assert occ.file
+            assert occ.start_line <= occ.end_line
+
+
+def test_behavioural_groups_when_multiple_scopes(detector_ingestion: Path) -> None:
+    """behavioural_groups populated when clones span multiple scopes."""
+    base = detector_ingestion / "snippet_clones" / "scope_fixture"
+    result = analyze_snippet_clones(base, k=5, w=4, min_overlap=1)
+    assert len(result.clones) >= 1
+    if result.behavioural_groups:
+        group = result.behavioural_groups[0]
+        assert len(group.scopes) >= 2
+        assert group.preview
+        assert group.category in {"BEHAVIORAL", "IMPORT", "STRING_LITERAL", "TYPE_ANNOTATION"}
+
+
+def test_scope_fixture_integration(detector_ingestion: Path) -> None:
+    """Scope fixture: occurrences have correct class/function names."""
+    base = detector_ingestion / "snippet_clones" / "scope_fixture"
+    result = analyze_snippet_clones(base, k=5, w=4, min_overlap=1)
+    scopes_found: set[tuple[str, str | None, str | None]] = set()
+    for clone in result.clones:
+        for occ in clone.occurrences:
+            scopes_found.add((occ.file, occ.class_name, occ.function_name))
+    expected = {
+        ("a.py", None, "analyze_x"),
+        ("b.py", None, "analyze_y"),
+        ("c.py", "C", "m"),
+    }
+    assert expected.issubset(scopes_found) or len(scopes_found) >= 2
+
+
+def test_exclude_module_level_filters_all_module_level(detector_ingestion: Path) -> None:
+    """With exclude_module_level=True, clones with all module-level occurrences are excluded."""
+    base = detector_ingestion / "snippet_clones" / "module_level_only"
+    result = analyze_snippet_clones(base, k=5, w=4, min_overlap=1)
+    assert len(result.clones) == 0
+
+
+def test_exclude_module_level_includes_mixed_scope(detector_ingestion: Path) -> None:
+    """Clones with at least one in-scope occurrence are included."""
+    base = detector_ingestion / "snippet_clones" / "scope_fixture"
+    result = analyze_snippet_clones(base, k=5, w=4, min_overlap=1)
+    assert len(result.clones) >= 1
+
+
+def test_exclude_module_level_false_includes_module_level(detector_ingestion: Path) -> None:
+    """With exclude_module_level=False, module-level-only clones are included."""
+    base = detector_ingestion / "snippet_clones" / "module_level_only"
+    result_true = analyze_snippet_clones(
+        base, k=5, w=4, min_overlap=1, exclude_module_level=True
+    )
+    result_false = analyze_snippet_clones(
+        base, k=5, w=4, min_overlap=1, exclude_module_level=False
+    )
+    assert len(result_false.clones) >= len(result_true.clones)

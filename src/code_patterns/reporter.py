@@ -30,6 +30,7 @@ from code_patterns.templates import (
 def _default_detectors(
     exclude_imports: bool = False,
     exclude_strings: bool = False,
+    exclude_module_level: bool = True,
 ) -> list[Callable[[Path], object]]:
     """Build default detector list with optional exclude flags for snippet clones."""
     return [
@@ -44,6 +45,7 @@ def _default_detectors(
             min_overlap=1,
             exclude_imports=exclude_imports,
             exclude_strings=exclude_strings,
+            exclude_module_level=exclude_module_level,
         ),
     ]
 
@@ -82,6 +84,7 @@ def generate_report(
     detectors: Sequence[Callable[[Path], object]] | None = None,
     exclude_imports: bool = False,
     exclude_strings: bool = False,
+    exclude_module_level: bool = True,
 ) -> str:
     """
     Run detectors on target directory and return markdown report.
@@ -90,12 +93,14 @@ def generate_report(
 
     If detectors is None, use default set: AST, signatures, inheritance, boilerplate.
     exclude_imports and exclude_strings filter snippet clone categories
-    when using defaults.
+    when using defaults. exclude_module_level filters clones at module level only.
     """
     dets = (
         list(detectors)
         if detectors is not None
-        else _default_detectors(exclude_imports, exclude_strings)
+        else _default_detectors(
+            exclude_imports, exclude_strings, exclude_module_level
+        )
     )
     results = [det(target) for det in dets]
     formatter_list = [f for _, f in FORMATTERS]

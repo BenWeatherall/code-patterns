@@ -1,7 +1,21 @@
 ## Snippet Clones
 
-{% if not result.clones %}
+{% if not result.clones and not result.behavioural_groups %}
 No repeated snippets found.
+
+{% elif result.behavioural_groups %}
+{% for group in result.behavioural_groups %}
+### Shared pattern [{{ group.category }}]
+
+Preview: `{{ group.preview[:80] }}{% if group.preview|length > 80 %}...{% endif %}`
+
+**Scopes:**
+{% for file, class_name, function_name in group.scopes %}
+- `{{ file }}`{% if class_name %} ({{ class_name }}){% endif %}{% if function_name %}.{{ function_name }}{% endif %}
+{% endfor %}
+
+**Evidence:** fingerprints {% for fp in group.fingerprints %}{{ fp }}{% if not loop.last %}, {% endif %}{% endfor %}
+{% endfor %}
 
 {% else %}
 {% for category in ["BEHAVIORAL", "IMPORT", "STRING_LITERAL", "TYPE_ANNOTATION"] %}

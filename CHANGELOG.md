@@ -4,6 +4,7 @@
 
 ### Added
 
+- Snippet clone module-level exclusion: clones occurring only at module level (outside functions/classes) are excluded by default; `--no-exclude-module-level` CLI flag to include them. Feature: [snippet-clone-exclude-module-level](_features/archive/main/snippet-clone-exclude-module-level.md)
 - Snippet clone classification and filtering: clones now have `category` (IMPORT, STRING_LITERAL, TYPE_ANNOTATION, BEHAVIORAL); report groups by category; `--exclude-imports` and `--exclude-strings` CLI flags reduce noise. Feature: [snippet-clone-improvements](_features/archive/main/snippet-clone-improvements.md)
 - Snippet clone detection: token-based Winnowing fingerprinting finds repeated code snippets across `.py` files. Uses Pygments for tokenization; configurable `k`, `w`, `min_overlap`. Report includes "Snippet Clones" section with fingerprint, preview, and file/line ranges. Feature: [snippet-clone-detection](_features/archive/main/snippet-clone-detection.md)
 - Inheritance detector now includes qualified base names (e.g. `mod.Base`) in addition to simple names. Feature: [inheritance-graph-attribute-bases](_features/archive/main/inheritance-graph-attribute-bases.md)
