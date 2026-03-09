@@ -1,0 +1,27 @@
+## AST Structure (Method Shapes)
+
+{% if not result.patterns %}
+No shared structural patterns found.
+
+{% else %}
+{% for pattern in result.patterns %}
+**Methods {{ pattern.methods }}**
+{% for inst in pattern.instances %}
+- `{{ inst.file }}` → `{{ inst.class_name }}`
+{% endfor %}
+{% endfor %}
+{% endif %}
+
+## Dataclass Field Shapes
+
+{% if not result.field_patterns %}
+No shared field shapes found.
+
+{% else %}
+{% for fp in result.field_patterns %}
+**Fields {{ fp.shape }}**
+{% for inst in fp.instances %}
+- `{{ inst.file }}` → `{{ inst.class_name }}`
+{% endfor %}
+{% endfor %}
+{% endif %}

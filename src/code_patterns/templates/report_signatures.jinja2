@@ -1,0 +1,14 @@
+## Signature Clustering (Duck-Typed Plugins)
+
+{% if not result.clusters %}
+No shared signatures across files.
+
+{% else %}
+{% for cluster in result.clusters %}
+**{{ cluster.name }}({{ cluster.args | join(', ') }})**
+{% for f in cluster.files %}
+- `{{ f }}`
+{% endfor %}
+
+{% endfor %}
+{% endif %}

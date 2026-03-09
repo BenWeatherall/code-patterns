@@ -4,15 +4,16 @@ import ast
 from collections import defaultdict
 from pathlib import Path
 
+from code_patterns.models import SignatureCluster, SignatureResult
 
-def analyze_signatures(
-    directory: Path,
-) -> dict[tuple[str, tuple[str, ...]], list[str]]:
+
+def analyze_signatures(directory: Path) -> SignatureResult:
     """
     Find functions with identical (name, args) across .py files.
 
-    Returns mapping: (func_name, args_tuple) -> [file, ...]
-    Only includes signatures appearing in more than one file.
+    Walks target directory recursively (all subdirectories).
+
+    Returns SignatureResult. Only includes signatures appearing in more than one file.
     """
     signatures: dict[tuple[str, tuple[str, ...]], list[str]] = defaultdict(list)
 
@@ -30,8 +31,9 @@ def analyze_signatures(
                 key = (node.name, args)
                 signatures[key].append(file_name)
 
-    return {
-        k: list(dict.fromkeys(v))  # dedupe same file
+    clusters = tuple(
+        SignatureCluster(name=k[0], args=k[1], files=tuple(dict.fromkeys(v)))
         for k, v in signatures.items()
         if len(set(v)) > 1
-    }
+    )
+    return SignatureResult(clusters=clusters)

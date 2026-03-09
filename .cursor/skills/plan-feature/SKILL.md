@@ -147,4 +147,4 @@ The plan documents should be comprehensive enough for the `task-list` command to
 
 ## Subagent Usage
 
-For context-heavy plan synthesis, consider using mcp_task with subagent_type "generalPurpose" to isolate document creation from the main conversation.
+**Must** use mcp_task with subagent_type "generalPurpose" for context-heavy plan synthesis. This isolates document creation from the main conversation. Do not skip subagent invocation.

@@ -151,4 +151,4 @@ Run full test suite, verify no code quality errors, confirm ready for commit.
 
 ## Subagent Usage
 
-For test execution and linting, consider using mcp_task with subagent_type "shell" to isolate verbose terminal output from the main conversation.
+**Must** use mcp_task with subagent_type "shell" for test execution and linting. This isolates verbose terminal output from the main conversation. Do not skip subagent invocation.

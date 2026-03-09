@@ -93,4 +93,4 @@ The individual task documents should be detailed enough for the task-list comman
 
 ## Subagent Usage
 
-For context-heavy task decomposition, consider using mcp_task with subagent_type "generalPurpose" to isolate the work from the main conversation.
+**Must** use mcp_task with subagent_type "generalPurpose" for context-heavy task decomposition. This isolates the work from the main conversation. Do not skip subagent invocation.

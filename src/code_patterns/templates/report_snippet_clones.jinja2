@@ -1,0 +1,16 @@
+## Snippet Clones
+
+{% if not result.clones %}
+No repeated snippets found.
+
+{% else %}
+{% for clone in result.clones %}
+### Fingerprint {{ clone.fingerprint_hash }}
+
+Preview: `{{ clone.snippet_preview[:80] }}{% if clone.snippet_preview|length > 80 %}...{% endif %}`
+
+{% for file, start, end in clone.files %}
+- `{{ file }}` (lines {{ start }}-{{ end }})
+{% endfor %}
+{% endfor %}
+{% endif %}

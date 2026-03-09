@@ -8,6 +8,22 @@ from code_patterns.detectors import (
     analyze_boilerplate,
     analyze_inheritance,
     analyze_signatures,
+    analyze_snippet_clones,
+)
+from code_patterns.models import (
+    AstStructureResult,
+    BoilerplateResult,
+    InheritanceResult,
+    SignatureResult,
+    SnippetCloneResult,
+)
+from code_patterns.templates import (
+    REPORT_AST,
+    REPORT_BOILERPLATE,
+    REPORT_INHERITANCE,
+    REPORT_MAIN,
+    REPORT_SIGNATURES,
+    REPORT_SNIPPET_CLONES,
 )
 
 DEFAULT_DETECTORS: list[Callable[[Path], object]] = [
@@ -15,57 +31,28 @@ DEFAULT_DETECTORS: list[Callable[[Path], object]] = [
     analyze_signatures,
     analyze_inheritance,
     lambda d: analyze_boilerplate(d, threshold=0.7),
+    lambda d: analyze_snippet_clones(d, k=5, w=4, min_overlap=1),
 ]
 
 
-def _format_ast(result: dict) -> str:
-    lines = ["## AST Structure (Method Shapes)\n"]
-    if not result:
-        lines.append("No shared structural patterns found.\n")
-        return "\n".join(lines)
-    for methods, instances in result.items():
-        lines.append(f"**Methods {methods}**")
-        for file, cls in instances:
-            lines.append(f"- `{file}` → `{cls}`")
-        lines.append("")
-    return "\n".join(lines)
+def _format_ast(result: AstStructureResult) -> str:
+    return REPORT_AST.render(result=result)
 
 
-def _format_signatures(result: dict) -> str:
-    lines = ["## Signature Clustering (Duck-Typed Plugins)\n"]
-    if not result:
-        lines.append("No shared signatures across files.\n")
-        return "\n".join(lines)
-    for (name, args), files in result.items():
-        lines.append(f"**{name}({', '.join(args)})**")
-        for f in files:
-            lines.append(f"- `{f}`")
-        lines.append("")
-    return "\n".join(lines)
+def _format_signatures(result: SignatureResult) -> str:
+    return REPORT_SIGNATURES.render(result=result)
 
 
-def _format_inheritance(result: list) -> str:
-    lines = ["## Inheritance Graph (Hub Base Classes)\n"]
-    if not result:
-        lines.append("No inheritance relationships found.\n")
-        return "\n".join(lines)
-    lines.append("| Base Class | Out-Degree |")
-    lines.append("|------------|------------|")
-    for base, deg in result[:10]:
-        lines.append(f"| `{base}` | {deg} |")
-    lines.append("")
-    return "\n".join(lines)
+def _format_inheritance(result: InheritanceResult) -> str:
+    return REPORT_INHERITANCE.render(result=result)
 
 
-def _format_boilerplate(result: list) -> str:
-    lines = ["## Boilerplate (Jaccard Similarity)\n"]
-    if not result:
-        lines.append("No high-similarity file pairs found.\n")
-        return "\n".join(lines)
-    for fa, fb, sim in result:
-        lines.append(f"- `{fa}` ↔ `{fb}` (similarity: {sim:.2f})")
-    lines.append("")
-    return "\n".join(lines)
+def _format_boilerplate(result: BoilerplateResult) -> str:
+    return REPORT_BOILERPLATE.render(result=result)
+
+
+def _format_snippet_clones(result: SnippetCloneResult) -> str:
+    return REPORT_SNIPPET_CLONES.render(result=result)
 
 
 FORMATTERS: list[tuple[str, Callable[[object], str]]] = [
@@ -73,6 +60,7 @@ FORMATTERS: list[tuple[str, Callable[[object], str]]] = [
     ("signatures", _format_signatures),
     ("inheritance", _format_inheritance),
     ("boilerplate", _format_boilerplate),
+    ("snippet_clones", _format_snippet_clones),
 ]
 
 
@@ -83,12 +71,15 @@ def generate_report(
     """
     Run detectors on target directory and return markdown report.
 
+    Target directory is traversed recursively.
+
     If detectors is None, use default set: AST, signatures, inheritance, boilerplate.
     """
     dets = list(detectors) if detectors is not None else DEFAULT_DETECTORS
     results = [det(target) for det in dets]
-    sections: list[str] = ["# Code Archeology Report\n", f"**Target:** `{target}`\n"]
     formatter_list = [f for _, f in FORMATTERS]
-    for formatter, result in zip(formatter_list[: len(dets)], results, strict=False):
-        sections.append(formatter(result))
-    return "\n".join(sections)
+    sections = [
+        formatter(result)
+        for formatter, result in zip(formatter_list[: len(dets)], results, strict=False)
+    ]
+    return REPORT_MAIN.render(target=str(target), sections=sections)

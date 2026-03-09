@@ -1,0 +1,10 @@
+## Boilerplate (Jaccard Similarity)
+
+{% if not result.pairs %}
+No high-similarity file pairs found.
+
+{% else %}
+{% for pair in result.pairs %}
+- `{{ pair.file_a }}` ↔ `{{ pair.file_b }}` (similarity: {{ "{:.2f}".format(pair.similarity) }})
+{% endfor %}
+{% endif %}

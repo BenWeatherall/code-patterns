@@ -1,0 +1,13 @@
+## Inheritance Graph (Hub Base Classes)
+
+{% if not result.entries %}
+No inheritance relationships found.
+
+{% else %}
+| Base Class | Out-Degree |
+|------------|------------|
+{% for entry in result.entries[:10] %}
+| `{{ entry.base }}` | {{ entry.out_degree }} |
+{% endfor %}
+
+{% endif %}

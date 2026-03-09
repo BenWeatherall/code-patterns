@@ -17,3 +17,7 @@ If the documentation passed review you should:
 - Ensuring Test Driven Development is followed (Each additional function **must** have a test written first that validates it's functionality)
 - Create an item for each task required; focus on models & interfaces first, then work through code
 - Ensure the task is clear about following development best practices (`@.cursor/rules/development_practices.md`)
+
+## Subagent Usage
+
+**Must** use mcp_task with subagent_type "generalPurpose" to generate the task list from implementation plans. This isolates task list synthesis from the main conversation. Do not skip subagent invocation.

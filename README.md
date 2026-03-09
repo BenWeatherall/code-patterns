@@ -2,7 +2,11 @@
 
 ## Executive Summary
 
-Code patterns and project templates for Python development. Includes code archeology tools (AST structure, signature clustering, inheritance graph, boilerplate detection) that produce markdown reports for AI agents. Uses uv for package management, ruff for linting, and pytest for testing.
+**Code Patterns** detects structural and repetitive patterns in a target project's source code and highlights them in markdown reports. The goal is to surface *shared idioms* so developers and AI agents can answer: *"How do the existing X work? What pattern should I follow?"*—instead of reading the entire codebase to discover conventions, the report makes patterns obvious and helps avoid "recreating the wheel."
+
+Example: this project itself exhibits patterns (reporter → detectors → typed results → Jinja2 templates → report) that we aim to detect automatically. See [Project Goals](docs/project-goals.md) for the full rationale.
+
+Includes detectors for AST structure, signature clustering, inheritance graph, boilerplate (Jaccard), and snippet clones (Winnowing). Uses uv for package management, ruff for linting, and pytest for testing.
 
 ## Installation
 
@@ -40,9 +44,16 @@ After installation:
 uv run code-patterns report <path>
 uv run code-patterns report src/ --output report.md
 
+The target directory is walked recursively; all `.py` files in subdirectories are included.
+
 # Run tests
 uv run pytest tests/ -v
 
 # Run linting
 uv run ruff check .
 ```
+
+## Further Reading
+
+- [Project Goals](docs/project-goals.md) — Why we detect patterns and what we aim to surface
+- [AI Context](docs/AI_CONTEXT/) — Context for agents extending or contributing to this project

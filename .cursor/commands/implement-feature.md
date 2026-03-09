@@ -40,6 +40,7 @@ You MUST follow these phases in order. **Planning is mandatory** - do not skip t
 - [ ] Step 4.2: Updated relevant documentation in `docs/AI_CONTEXT/` directory
 - [ ] Step 4.2: Updated service READMEs (if applicable)
 - [ ] Step 4.3: Archived feature file to `_features/archive/{branch_name}/`
+- [ ] Step 4.3b: Deleted original feature request files and folder (`_features/{feature_name}.md`, `_features/{feature_name}/`)
 - [ ] Step 4.4: Ran full test suite for affected service(s) and all tests passed
 - [ ] Step 4.4: Verified no code quality errors remain
 - [ ] Step 4.4: Confirmed all files are ready for commit
@@ -290,9 +291,9 @@ Review and update documentation based on what changed:
    - Update examples if patterns changed
    - Service READMEs are typically in `<service_directory>/README.md`
 
-### Step 4.3: Archive Feature File
+### Step 4.3: Archive Feature File and Clean Up Originals
 
-Move the completed feature file to the archive organized by branch name:
+1. Move the completed feature file to the archive organized by branch name:
 ```bash
 # Get the current branch name
 BRANCH_NAME=$(git branch --show-current)
@@ -303,6 +304,14 @@ mkdir -p _features/archive/${BRANCH_NAME}
 # Move the feature file to branch subdirectory
 mv _features/<feature-file>.md _features/archive/${BRANCH_NAME}/<feature-file>.md
 ```
+
+2. Delete the original feature request folder. Those files support the agent during development; the archived summary informs the user of why the change was made, the approach taken, and the tests covered.
+```bash
+# Remove the feature folder (planning/, plans/, tasks/)
+rm -rf _features/<feature-name>/
+```
+
+**Note:** If the feature file lived at `_features/<feature-name>.md` (root), it was already moved in step 1. The folder `_features/<feature-name>/` contains planning docs, task lists, and task files—delete it after archiving.
 
 ### Step 4.4: Final Validation
 
@@ -438,7 +447,7 @@ Users need to filter search results by asset type and trust score.
 - **TDD is required**: Always write failing tests before implementation
 - **Service boundaries matter**: Identify which service(s) are affected and follow service-specific patterns
 - **Keep AI_CONTEXT files current**: Update relevant files in `docs/AI_CONTEXT/` directory for future changes
-- **Archive, don't delete**: Feature files go to `_features/archive/{branch_name}/`, not trash
+- **Archive then clean up**: Feature files go to `_features/archive/{branch_name}/`; then delete the original feature folder. Originals support the agent during development; the archive is the user-facing record.
 - **Links in changelog**: Always include plan and feature file links
 - **One feature per file**: Each feature file should describe a single coherent change
 - **Version-less changelog**: Root `CHANGELOG.md` uses date-based releases, not version numbers

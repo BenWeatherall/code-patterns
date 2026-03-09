@@ -14,7 +14,7 @@ When working in `_features/` or when the feature-pipeline is invoked:
 2. **Plan** - Implementation plan in `_features/{name}/plans/master/` (overview, architecture, interfaces, implementation, testing, dependencies, documentation)
 3. **Task List** - High-level task list markdown
 4. **Feature Tasks** - Individual task docs in `_features/{name}/tasks/` with format `{priority}-{task-name}.md`
-5. **Implement** - TDD implementation, changelog, archive
+5. **Implement** - TDD implementation, changelog, archive, delete original feature folder
 
 ## Commands and Skills
 
@@ -23,6 +23,7 @@ When working in `_features/` or when the feature-pipeline is invoked:
 
 ## Standards
 
+- **Subagents required**: Every pipeline phase must invoke mcp_task with the appropriate subagent_type. Do not skip subagent calls.
 - Adhere to `@.cursor/rules/development_practices.mdc` (TDD, models first, dependency injection)
 - Obey `@.cursor/rules/content_length.mdc` (500 lines max per file)
 - Feature files require: Background, This Task, Testing Needed sections

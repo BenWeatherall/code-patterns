@@ -21,4 +21,4 @@ These files need to obey our `@.cursor/rules/content_length.mdc` rule.
 
 ## Subagent Usage
 
-When executing the research phase, consider using mcp_task with subagent_type "explore" and thoroughness "medium" to search the codebase for impacted systems, then synthesize findings into planning documents. This isolates codebase exploration output from the main context.
+**Must** use mcp_task with subagent_type "explore" and thoroughness "medium" to search the codebase for impacted systems, then synthesize findings into planning documents. This isolates codebase exploration output from the main context. Do not skip subagent invocation.

@@ -1,0 +1,29 @@
+# Code Archeology Report
+
+**Target:** `test_target`
+
+## AST Structure (Method Shapes)
+
+**Methods ('run', 'undo')**
+- `a.py` → `CmdA`
+- `b.py` → `CmdB`
+
+## Dataclass Field Shapes
+
+No shared field shapes found.
+
+## Signature Clustering (Duck-Typed Plugins)
+
+**handle(req)**
+- `a.py`
+- `b.py`
+
+## Inheritance Graph (Hub Base Classes)
+
+| Base Class | Out-Degree |
+|------------|------------|
+| `Base` | 2 |
+
+## Boilerplate (Jaccard Similarity)
+
+- `a.py` ↔ `b.py` (similarity: 0.85)

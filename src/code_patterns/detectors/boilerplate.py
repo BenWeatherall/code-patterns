@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from code_patterns.models import BoilerplatePair, BoilerplateResult
+
 
 def _jaccard(lines_a: set[str], lines_b: set[str]) -> float:
     """Jaccard similarity: |A∩B| / |A∪B|."""
@@ -22,14 +24,16 @@ def _file_lines(path: Path) -> set[str]:
 def analyze_boilerplate(
     directory: Path,
     threshold: float = 0.7,
-) -> list[tuple[str, str, float]]:
+) -> BoilerplateResult:
     """
     Find .py file pairs with Jaccard similarity >= threshold.
 
-    Returns [(file_a, file_b, similarity), ...].
+    Walks target directory recursively (all subdirectories).
+
+    Returns BoilerplateResult.
     """
     paths = list(directory.rglob("*.py"))
-    results: list[tuple[str, str, float]] = []
+    pairs: list[BoilerplatePair] = []
 
     for i, pa in enumerate(paths):
         try:
@@ -47,6 +51,8 @@ def analyze_boilerplate(
 
             sim = _jaccard(lines_a, lines_b)
             if sim >= threshold:
-                results.append((rel_a, rel_b, sim))
+                pairs.append(
+                    BoilerplatePair(file_a=rel_a, file_b=rel_b, similarity=sim)
+                )
 
-    return results
+    return BoilerplateResult(pairs=tuple(pairs))
